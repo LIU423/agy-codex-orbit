@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import errno
 import json
 import os
 import shutil
@@ -11,6 +12,7 @@ import sys
 import uuid
 from contextlib import suppress
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 
 from server.models import (
@@ -68,6 +70,37 @@ def run_git(cwd: Path, args: list[str], *, timeout: int = 30) -> subprocess.Comp
     )
 
 
+# Darwin's <sys/proc_info.h>: proc_bsdshortinfo, PROC_PIDT_SHORTBSDINFO.
+_PROC_PIDT_SHORTBSDINFO = 13
+_DARWIN_SZOMB = 5  # <sys/proc.h>
+
+
+class _DarwinProcessInfo(ctypes.Structure):
+    _fields_ = [
+        ("pid", ctypes.c_uint32),
+        ("ppid", ctypes.c_uint32),
+        ("pgid", ctypes.c_uint32),
+        ("status", ctypes.c_uint32),
+        ("command", ctypes.c_char * 16),
+        ("flags", ctypes.c_uint32),
+        ("uid", ctypes.c_uint32),
+        ("gid", ctypes.c_uint32),
+        ("ruid", ctypes.c_uint32),
+        ("rgid", ctypes.c_uint32),
+        ("svuid", ctypes.c_uint32),
+        ("svgid", ctypes.c_uint32),
+        ("reserved", ctypes.c_uint32),
+    ]
+
+
+@lru_cache(maxsize=1)
+def _darwin_pidinfo():
+    func = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True).proc_pidinfo
+    func.argtypes = (ctypes.c_int, ctypes.c_int, ctypes.c_uint64, ctypes.c_void_p, ctypes.c_int)
+    func.restype = ctypes.c_int
+    return func
+
+
 def is_process_alive(pid: int | None) -> bool:
     if pid is None or pid <= 0:
         return False
@@ -113,26 +146,21 @@ def is_process_alive(pid: int | None) -> bool:
             if state and state[0] in (b"Z", b"X"):
                 return False
     elif sys.platform == "darwin":
-        # macOS has no procfs. kill(pid, 0) succeeds even for an exited
-        # child that its parent has not reaped yet.
+        # Darwin has no procfs. Ask libproc directly instead of starting a
+        # subprocess for each liveness check. A nonzero arg includes zombies.
         try:
-            probe = subprocess.run(
-                ["/bin/ps", "-p", str(pid), "-o", "state="],
-                capture_output=True,
-                timeout=0.5,
-                check=False,
-            )
-        except (OSError, subprocess.TimeoutExpired):
-            pass  # Preserve the signal probe result if ps is unavailable.
+            probe = _darwin_pidinfo()
+        except (OSError, AttributeError):
+            pass  # Preserve the signal probe result if libproc is unavailable.
         else:
-            if probe.returncode == 0 and probe.stdout.lstrip().startswith(b"Z"):
-                return False
-            try:
-                os.kill(pid, 0)  # It may have exited during the status probe.
-            except ProcessLookupError:
-                return False
-            except PermissionError:
-                pass
+            info = _DarwinProcessInfo()
+            size = ctypes.sizeof(info)
+            ctypes.set_errno(0)
+            nread = probe(pid, _PROC_PIDT_SHORTBSDINFO, 1, ctypes.byref(info), size)
+            if nread == size and info.pid == pid:
+                return info.status != _DARWIN_SZOMB
+            if nread <= 0 and ctypes.get_errno() == errno.ESRCH:
+                return False  # Reaped between the signal and the status query.
     return True
 
 
