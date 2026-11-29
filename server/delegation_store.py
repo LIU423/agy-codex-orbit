@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import errno
 import json
 import os
 import shutil
@@ -11,6 +12,7 @@ import sys
 import uuid
 from contextlib import suppress
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 
 from server.models import (
@@ -68,19 +70,58 @@ def run_git(cwd: Path, args: list[str], *, timeout: int = 30) -> subprocess.Comp
     )
 
 
+# Darwin's <sys/proc_info.h>: proc_bsdshortinfo, PROC_PIDT_SHORTBSDINFO.
+_PROC_PIDT_SHORTBSDINFO = 13
+_DARWIN_SZOMB = 5  # <sys/proc.h>
+
+
+class _DarwinProcessInfo(ctypes.Structure):
+    _fields_ = [
+        ("pid", ctypes.c_uint32),
+        ("ppid", ctypes.c_uint32),
+        ("pgid", ctypes.c_uint32),
+        ("status", ctypes.c_uint32),
+        ("command", ctypes.c_char * 16),
+        ("flags", ctypes.c_uint32),
+        ("uid", ctypes.c_uint32),
+        ("gid", ctypes.c_uint32),
+        ("ruid", ctypes.c_uint32),
+        ("rgid", ctypes.c_uint32),
+        ("svuid", ctypes.c_uint32),
+        ("svgid", ctypes.c_uint32),
+        ("reserved", ctypes.c_uint32),
+    ]
+
+
+@lru_cache(maxsize=1)
+def _darwin_pidinfo():
+    func = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True).proc_pidinfo
+    func.argtypes = (ctypes.c_int, ctypes.c_int, ctypes.c_uint64, ctypes.c_void_p, ctypes.c_int)
+    func.restype = ctypes.c_int
+    return func
+
+
 def is_process_alive(pid: int | None) -> bool:
     if pid is None or pid <= 0:
         return False
     if sys.platform == "win32":
         PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
         STILL_ACTIVE = 259
-        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+        kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+        kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+        kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        kernel32.CloseHandle.restype = wintypes.BOOL
         handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
         if not handle:
             # Error 5 (ACCESS_DENIED) still means the process exists.
             return ctypes.get_last_error() == 5
         try:
-            exit_code = ctypes.c_ulong(0)
+            exit_code = wintypes.DWORD()
             if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
                 return False
             return exit_code.value == STILL_ACTIVE
@@ -104,6 +145,22 @@ def is_process_alive(pid: int | None) -> bool:
             state = stat.rpartition(b")")[2].split(maxsplit=1)
             if state and state[0] in (b"Z", b"X"):
                 return False
+    elif sys.platform == "darwin":
+        # Darwin has no procfs. Ask libproc directly instead of starting a
+        # subprocess for each liveness check. A nonzero arg includes zombies.
+        try:
+            probe = _darwin_pidinfo()
+        except (OSError, AttributeError):
+            pass  # Preserve the signal probe result if libproc is unavailable.
+        else:
+            info = _DarwinProcessInfo()
+            size = ctypes.sizeof(info)
+            ctypes.set_errno(0)
+            nread = probe(pid, _PROC_PIDT_SHORTBSDINFO, 1, ctypes.byref(info), size)
+            if nread == size and info.pid == pid:
+                return info.status != _DARWIN_SZOMB
+            if nread <= 0 and ctypes.get_errno() == errno.ESRCH:
+                return False  # Reaped between the signal and the status query.
     return True
 
 
