@@ -74,13 +74,21 @@ def is_process_alive(pid: int | None) -> bool:
     if sys.platform == "win32":
         PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
         STILL_ACTIVE = 259
-        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+        kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+        kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+        kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        kernel32.CloseHandle.restype = wintypes.BOOL
         handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
         if not handle:
             # Error 5 (ACCESS_DENIED) still means the process exists.
             return ctypes.get_last_error() == 5
         try:
-            exit_code = ctypes.c_ulong(0)
+            exit_code = wintypes.DWORD()
             if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
                 return False
             return exit_code.value == STILL_ACTIVE
@@ -104,6 +112,27 @@ def is_process_alive(pid: int | None) -> bool:
             state = stat.rpartition(b")")[2].split(maxsplit=1)
             if state and state[0] in (b"Z", b"X"):
                 return False
+    elif sys.platform == "darwin":
+        # macOS has no procfs. kill(pid, 0) succeeds even for an exited
+        # child that its parent has not reaped yet.
+        try:
+            probe = subprocess.run(
+                ["/bin/ps", "-p", str(pid), "-o", "state="],
+                capture_output=True,
+                timeout=0.5,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass  # Preserve the signal probe result if ps is unavailable.
+        else:
+            if probe.returncode == 0 and probe.stdout.lstrip().startswith(b"Z"):
+                return False
+            try:
+                os.kill(pid, 0)  # It may have exited during the status probe.
+            except ProcessLookupError:
+                return False
+            except PermissionError:
+                pass
     return True
 
 

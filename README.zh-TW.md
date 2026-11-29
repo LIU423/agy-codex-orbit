@@ -18,6 +18,12 @@
 
 ---
 
+## 平台驗證
+
+GitHub Actions 在 Ubuntu、Windows 和 macOS 上執行 Python 3.11 後端測試，涵蓋記錄檔路徑解析、真正的測試程序樹取消、Git worktree，以及安裝程式與 Codex CLI 的相關邏輯。前端只在 Ubuntu 上做型別檢查與建置。
+
+CI 不登入 Antigravity 或 Codex。通過 CI 不代表每個平台都已驗證從全新安裝到登入後實際委派、側欄即時更新，以及 Desktop 接續執行。
+
 ## 快速開始
 
 ### 前置需求
