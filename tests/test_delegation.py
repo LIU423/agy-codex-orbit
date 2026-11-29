@@ -85,6 +85,16 @@ def _init_temp_git_repo(repo_dir: Path) -> None:
     subprocess.run(["git", "commit", "-m", "init"], cwd=str(repo_dir), check=True, capture_output=True)
 
 
+def test_changed_files_preserve_unicode_paths_and_report_rename_destination(tmp_path: Path) -> None:
+    repo = tmp_path / "工作 目录"
+    _init_temp_git_repo(repo)
+    subprocess.run(["git", "config", "core.quotePath", "true"], cwd=repo, check=True)
+    subprocess.run(["git", "mv", "README.md", "说明 文件.md"], cwd=repo, check=True)
+    (repo / "新增 文件.txt").write_text("new", encoding="utf-8")
+
+    assert set(delegate_cli._collect_git_changed_files(repo)) == {"说明 文件.md", "新增 文件.txt"}
+
+
 def test_codex_locator_explicit_and_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     fake_bin = tmp_path / "codex.exe"
     fake_bin.write_text("stub", encoding="utf-8")

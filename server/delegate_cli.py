@@ -126,18 +126,20 @@ def _prepare_worktree(
 def _collect_git_changed_files(target_dir: Path) -> list[str]:
     if not _is_git_repo(target_dir):
         return []
-    proc = _run_git(target_dir, ["status", "--porcelain"])
+    proc = _run_git(target_dir, ["status", "--porcelain=v1", "-z"])
     if proc.returncode != 0:
         return []
     files: list[str] = []
-    for line in proc.stdout.splitlines():
-        if len(line) < 4:
+    # NUL-delimited porcelain uses raw paths and puts the rename destination
+    # first, followed by a separate source field with no status prefix.
+    entries = iter(proc.stdout.split("\0"))
+    for entry in entries:
+        if len(entry) < 4:
             continue
-        entry = line[3:].strip()
-        if " -> " in entry:
-            entry = entry.split(" -> ", 1)[1].strip()
-        if entry:
-            files.append(entry)
+        status = entry[:2]
+        files.append(entry[3:])
+        if "R" in status or "C" in status:
+            next(entries, None)
     return files
 
 
