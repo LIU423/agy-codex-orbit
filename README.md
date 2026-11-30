@@ -93,6 +93,56 @@ flowchart TB
   P -.->|"Optional summary"| G
 ```
 
+### What gets passed between Gemini and Codex?
+
+Gemini sends the local Codex CLI a five-part brief: **Goal**, **Context & Contracts**, **Boundaries**, **Evidence**, and **Definition of Done**. Decisions that still matter can go into the context or become explicit constraints. The full Gemini chat is not sent.
+
+At the end of the run, Orbit returns a short JSON result to Gemini. The side panel follows the local session logs separately. A follow-up can resume the same Codex session with just the new instructions.
+
+<details>
+<summary>Example: a read-only README review</summary>
+
+In this Windows run, we ruled out installing or running the app before asking Gemini to delegate. The request to delegate didn’t repeat that decision, but Gemini included it under **Boundaries**.
+
+![Handoff flow with a brief, a read-only Codex run, progress in the Orbit panel, and a JSON result](./assets/screenshots/orbit-handoff-flow.gif)
+
+**Gemini → Codex** (actual brief; local path omitted)
+
+```text
+Goal: Perform a static, read-only source review of the repository's current README to verify whether its handoff diagram matches the actual implementation.
+
+Context & Contracts:
+- Workspace: [local path omitted]
+- Locate the handoff diagram in README.md (and check if any related README files exist, focusing on the current README's handoff diagram).
+- Trace each participant, arrow, command, MCP call, state/file, and step in the diagram against the actual source files in the repository.
+
+Boundaries (Do Not Touch):
+- Strictly read-only static source review.
+- Do NOT modify any files.
+- Do NOT install packages, run setup scripts, or launch/run the app.
+
+Evidence:
+- Cite exact file paths, line numbers/ranges, symbol names, CLI flags, and MCP tool names/arguments observed in the source files.
+
+Definition of Done & Review Criteria:
+- Provide a clear verdict (matches / partially matches / diverges).
+- Break down each part of the README handoff diagram and state whether it matches the implementation, citing the exact source evidence.
+- Highlight any discrepancies, outdated labels, missing steps, or inaccuracies.
+```
+
+**Orbit → Gemini** (selected fields; summary shortened)
+
+```json
+{
+  "status": "completed",
+  "isolation_mode": "read-only",
+  "changed_files": [],
+  "final_summary": "## Verdict: Partially matches"
+}
+```
+
+</details>
+
 ---
 
 ## Features

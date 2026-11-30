@@ -93,6 +93,56 @@ flowchart TB
   P -.->|"任意で要約を共有"| G
 ```
 
+### Gemini と Codex の間で何が渡る？
+
+Gemini はローカルの Codex CLI に、**目的**、**背景と取り決め**、**作業範囲の制約**、**根拠**、**完了条件**の 5 項目をまとめた作業指示を送ります。作業に関わる過去の判断は、背景や制約として織り込めます。Gemini との会話全体は送りません。
+
+実行が終わると、Orbit は短い JSON を Gemini に返します。サイドパネルはそれとは別に、ローカルのセッションログを読み取ります。続きは同じ Codex セッションで再開できるため、新しい指示だけを送れば済みます。
+
+<details>
+<summary>例：読み取り専用で README をレビューする</summary>
+
+この Windows での実行では、アプリをインストールも起動もしないと決めてから、Gemini に作業を委譲しました。その依頼では制約を繰り返しませんでしたが、Gemini は作業指示の **Boundaries** に明記しました。
+
+![引き継ぎの流れ：作業指示、読み取り専用の実行、サイドパネルでの進捗確認、JSON の返却](./assets/screenshots/orbit-handoff-flow.gif)
+
+**Gemini → Codex**（実際の作業指示。ローカルパスは省略）
+
+```text
+Goal: Perform a static, read-only source review of the repository's current README to verify whether its handoff diagram matches the actual implementation.
+
+Context & Contracts:
+- Workspace: [local path omitted]
+- Locate the handoff diagram in README.md (and check if any related README files exist, focusing on the current README's handoff diagram).
+- Trace each participant, arrow, command, MCP call, state/file, and step in the diagram against the actual source files in the repository.
+
+Boundaries (Do Not Touch):
+- Strictly read-only static source review.
+- Do NOT modify any files.
+- Do NOT install packages, run setup scripts, or launch/run the app.
+
+Evidence:
+- Cite exact file paths, line numbers/ranges, symbol names, CLI flags, and MCP tool names/arguments observed in the source files.
+
+Definition of Done & Review Criteria:
+- Provide a clear verdict (matches / partially matches / diverges).
+- Break down each part of the README handoff diagram and state whether it matches the implementation, citing the exact source evidence.
+- Highlight any discrepancies, outdated labels, missing steps, or inaccuracies.
+```
+
+**Orbit → Gemini**（実際の応答から一部の項目を抜粋。要約は短縮）
+
+```json
+{
+  "status": "completed",
+  "isolation_mode": "read-only",
+  "changed_files": [],
+  "final_summary": "## Verdict: Partially matches"
+}
+```
+
+</details>
+
 ---
 
 ## 主な機能

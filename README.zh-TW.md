@@ -93,6 +93,56 @@ flowchart TB
   P -.->|"依需求回傳摘要"| G
 ```
 
+### Gemini 和 Codex 之間會傳送哪些資訊？
+
+Gemini 會為本機的 Codex CLI 寫一份五段式任務簡報：**目標**、**背景與約定**、**限制**、**證據**和**驗收標準**。仍會影響任務的決定，可以寫入背景，也可以列成明確限制。不會把 Gemini 的整段對話傳過去。
+
+執行結束後，Orbit 會把簡短的 JSON 結果交回 Gemini。側邊面板另外讀取本機工作階段的記錄。後續可以在同一個 Codex 工作階段接著做，只傳送新的指示。
+
+<details>
+<summary>範例：以唯讀方式檢查 README</summary>
+
+這次在 Windows 上實測時，我們先排除了安裝或執行應用程式，再請 Gemini 委派任務。委派時沒有重提這個決定，但 Gemini 把它寫進了簡報的 **Boundaries**。
+
+![交接流程：傳送簡報、唯讀執行、在側邊面板查看進度、回傳 JSON](./assets/screenshots/orbit-handoff-flow.gif)
+
+**Gemini → Codex**（實測簡報，已隱去本機路徑）
+
+```text
+Goal: Perform a static, read-only source review of the repository's current README to verify whether its handoff diagram matches the actual implementation.
+
+Context & Contracts:
+- Workspace: [local path omitted]
+- Locate the handoff diagram in README.md (and check if any related README files exist, focusing on the current README's handoff diagram).
+- Trace each participant, arrow, command, MCP call, state/file, and step in the diagram against the actual source files in the repository.
+
+Boundaries (Do Not Touch):
+- Strictly read-only static source review.
+- Do NOT modify any files.
+- Do NOT install packages, run setup scripts, or launch/run the app.
+
+Evidence:
+- Cite exact file paths, line numbers/ranges, symbol names, CLI flags, and MCP tool names/arguments observed in the source files.
+
+Definition of Done & Review Criteria:
+- Provide a clear verdict (matches / partially matches / diverges).
+- Break down each part of the README handoff diagram and state whether it matches the implementation, citing the exact source evidence.
+- Highlight any discrepancies, outdated labels, missing steps, or inaccuracies.
+```
+
+**Orbit → Gemini**（實測回傳欄位摘錄，摘要已縮短）
+
+```json
+{
+  "status": "completed",
+  "isolation_mode": "read-only",
+  "changed_files": [],
+  "final_summary": "## Verdict: Partially matches"
+}
+```
+
+</details>
+
 ---
 
 ## 主要功能
