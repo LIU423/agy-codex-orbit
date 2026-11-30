@@ -18,12 +18,6 @@
 
 ---
 
-## プラットフォーム別の確認範囲
-
-GitHub Actions では Ubuntu・Windows・macOS で Python 3.11 のバックエンドテストを実行します。ログのパス解析、テスト用の実プロセスツリーの停止、Git worktree、インストーラーと Codex CLI の動作を確認します。フロントエンドの型チェックとビルドは Ubuntu のみです。
-
-CI では Antigravity や Codex にサインインしません。新規インストール後の実際の委譲、サイドパネルのライブ表示、Desktop での続行までを全 OS で検証したわけではありません。
-
 ## クイックスタート
 
 ### 前提条件
@@ -32,11 +26,19 @@ CI では Antigravity や Codex にサインインしません。新規インス
 - サインイン済みの **Codex CLI** 実行ファイル。単体でインストールした CLI のほか、Orbit が見つけられる場合は Codex Desktop や VS Code 拡張機能に同梱された実行ファイルも使えます。
 - **Python 3.11 以上** *（Node.js は不要です）*
 
-### インストール
+### Antigravity からインストール
+
+Antigravity のチャットに次の文を貼り付けてください。
+
+```text
+https://github.com/LIU423/agy-codex-orbit の Quick Start に従って、このパソコンに Codex Orbit v0.1.0 をインストールし、動作を確認してください。手順はそのまま実行し、私の操作が必要なときだけ教えてください。
+```
+
+### 手動でインストール
 
 **Windows (PowerShell):**
 ```powershell
-git clone https://github.com/LIU423/agy-codex-orbit.git
+git clone --branch v0.1.0 https://github.com/LIU423/agy-codex-orbit.git
 cd agy-codex-orbit
 .\scripts\install.ps1
 ```
@@ -44,7 +46,7 @@ cd agy-codex-orbit
 
 **macOS / Linux:**
 ```bash
-git clone https://github.com/LIU423/agy-codex-orbit.git
+git clone --branch v0.1.0 https://github.com/LIU423/agy-codex-orbit.git
 cd agy-codex-orbit
 ./scripts/install.sh
 ```

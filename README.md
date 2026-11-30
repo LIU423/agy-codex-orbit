@@ -18,12 +18,6 @@
 
 ---
 
-## Platform checks
-
-CI runs the Python 3.11 backend suite on GitHub-hosted Ubuntu, Windows, and macOS. The suite covers rollout path parsing, cancellation of a real test process tree, Git worktrees, and installer and Codex CLI behavior. The frontend is typechecked and built on Ubuntu only.
-
-CI does not sign in to Antigravity or Codex. Passing checks do not verify a fresh install followed by a signed-in Antigravity handoff, the live side panel, or a Desktop follow-up on every OS.
-
 ## Quick Start
 
 ### Prerequisites
@@ -32,11 +26,19 @@ CI does not sign in to Antigravity or Codex. Passing checks do not verify a fres
 - **A local Codex executable**, signed in. The standalone CLI works, as does the executable bundled with Codex Desktop or the VS Code extension if Orbit can find it.
 - **Python 3.11+** *(Node.js is not required)*
 
-### Install
+### Install from Antigravity
+
+Paste this into an Antigravity chat:
+
+```text
+Follow the Quick Start at https://github.com/LIU423/agy-codex-orbit to install and check Codex Orbit v0.1.0 on this computer. Run the steps yourself and let me know only if you need me to do something.
+```
+
+### Install manually
 
 **Windows (PowerShell):**
 ```powershell
-git clone https://github.com/LIU423/agy-codex-orbit.git
+git clone --branch v0.1.0 https://github.com/LIU423/agy-codex-orbit.git
 cd agy-codex-orbit
 .\scripts\install.ps1
 ```
@@ -44,7 +46,7 @@ cd agy-codex-orbit
 
 **macOS / Linux:**
 ```bash
-git clone https://github.com/LIU423/agy-codex-orbit.git
+git clone --branch v0.1.0 https://github.com/LIU423/agy-codex-orbit.git
 cd agy-codex-orbit
 ./scripts/install.sh
 ```

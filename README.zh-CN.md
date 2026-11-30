@@ -18,12 +18,6 @@
 
 ---
 
-## 平台验证
-
-GitHub Actions 在 Ubuntu、Windows 和 macOS 上运行 Python 3.11 后端测试，覆盖日志路径解析、真实测试进程树的取消、Git worktree，以及安装器和 Codex CLI 的相关逻辑。前端仅在 Ubuntu 上做类型检查和构建。
-
-CI 不登录 Antigravity 或 Codex。通过 CI 不代表每个平台都已验证从全新安装到登录后真实委派、侧栏实时更新，以及 Desktop 续跑。
-
 ## 快速开始
 
 ### 前置条件
@@ -32,11 +26,19 @@ CI 不登录 Antigravity 或 Codex。通过 CI 不代表每个平台都已验证
 - 本机有可执行的 **Codex CLI**，并已登录。可以用独立安装的 CLI，也可以用 Codex Desktop 或 VS Code 扩展自带的可执行文件，前提是 Orbit 能找到它。
 - **Python 3.11+** *（无需安装 Node.js）*
 
-### 安装
+### 用 Antigravity 安装
+
+把这段提示词粘贴到 Antigravity 对话里：
+
+```text
+请按 https://github.com/LIU423/agy-codex-orbit 的 Quick Start，在这台电脑上安装并检查 Codex Orbit v0.1.0。请直接执行，只有需要我操作时再告诉我。
+```
+
+### 手动安装
 
 **Windows (PowerShell)：**
 ```powershell
-git clone https://github.com/LIU423/agy-codex-orbit.git
+git clone --branch v0.1.0 https://github.com/LIU423/agy-codex-orbit.git
 cd agy-codex-orbit
 .\scripts\install.ps1
 ```
@@ -44,7 +46,7 @@ cd agy-codex-orbit
 
 **macOS / Linux：**
 ```bash
-git clone https://github.com/LIU423/agy-codex-orbit.git
+git clone --branch v0.1.0 https://github.com/LIU423/agy-codex-orbit.git
 cd agy-codex-orbit
 ./scripts/install.sh
 ```
